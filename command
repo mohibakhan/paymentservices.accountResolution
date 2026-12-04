@@ -1,67 +1,29 @@
-using PaymentServices.RTPSend.Models;
-using PaymentServices.RTPSend.Models.Cosmos;
-using PaymentServices.RTPSend.Models.Domain;
+For the new RTP Request for Payment (RFP) (we discussed with Zach this morning), The customer would send us a "CreatePayment" api request with a "Pull" type instead of "Push" (send).  
+ 
+    [JsonProperty("type", Required = Required.Default)]
 
-namespace PaymentServices.RTPSend.Helpers;
+    [Description("PUSH or PULL")]
 
-public static class ServiceBusHelper
-{
-    /// <summary>
-    /// Projects the in-memory Cosmos document into the Service Bus envelope.
-    /// AccountType is hardcoded (S/C) to match the legacy contract — downstream
-    /// consumers expect those literal codes regardless of the source-of-truth.
-    /// </summary>
-    public static ServiceBusContentModel CreateServiceBusMessage(
-        EvolvePaymentRequest cosmosDocument,
-        bool success,
-        object? additionalInfo,
-        string? comments) =>
-        new()
-        {
-            EvolveId = cosmosDocument.EvolveId,
-            PaymentReference = cosmosDocument.PaymentReference,
-            //SourceAccount = cosmosDocument.SourceAccount is null ? null : new SourceAccount
-            //{
-            //    AccountNumber = cosmosDocument.SourceAccount.AccountNumber,
-            //    RoutingNumber = cosmosDocument.SourceAccount.RoutingNumber,
-            //    Name = new AccountName
-            //    {
-            //        First = cosmosDocument.SourceAccount.Name.First,
-            //        Last = cosmosDocument.SourceAccount.Name.Last,
-            //        Company = cosmosDocument.SourceAccount.Name.Company
-            //    },
-            //    AccountType = "S"
-            //},
-            //DestinationAccount = cosmosDocument.DestinationAccount is null ? null : new DestinationAccount
-            //{
-            //    AccountNumber = cosmosDocument.DestinationAccount.AccountNumber,
-            //    RoutingNumber = cosmosDocument.DestinationAccount.RoutingNumber,
-            //    Name = new AccountName
-            //    {
-            //        First = cosmosDocument.DestinationAccount.Name.First,
-            //        Last = cosmosDocument.DestinationAccount.Name.Last,
-            //        Company = cosmosDocument.DestinationAccount.Name.Company
-            //    },
-            //    AccountType = "C"
-            //},
-            //UltimateDebtor = cosmosDocument.UltimateDebtor is null ? null : new UltimateDebtor
-            //{
-            //    Name = cosmosDocument.UltimateDebtor.Name
-            //},
-            //CIFNO = cosmosDocument.FintechId,
-            //SourceCurrency = cosmosDocument.PaymentCurrency ?? string.Empty,
-            //DestCurrency = cosmosDocument.PaymentCurrency ?? string.Empty,
-            Status = cosmosDocument.Status,
-            ValueDate = cosmosDocument.ValueDate,
-            //InstructionId = cosmosDocument.InstructionId,
-            OriginalInstructionId = cosmosDocument.OrigInstructionId,
-            //PmtHandler = cosmosDocument.DocumentSubType,
-            Amount = cosmosDocument.Amount,
-            Success = success,
-            //DocumentType = cosmosDocument.DocumentType ?? string.Empty,
-            //AdditionalInfo = additionalInfo,
-            //Comments = comments,
-            //ClientId = cosmosDocument.ClientId,
-            //MerchantId = cosmosDocument.MerchantId
-        };
-}
+    public virtual string Type { get; set; }
+ 
+If its "Push"  and ACHOPtions='R' (rtp), we will need an expiration date on the request, so a "pullOptions" object needs to be added to the models to accommodate :
+ 
+"pullOptions":{"expirationDate":"2025-11-11T11:23:00Z"},  //required for RTP RFP
+ 
+This would be added to the outbound Tabapay CreatePayment API request
+Tabapay will return synchronously with a response of success or failure from TCH/Payor Bank for if the request for payment (RFP) is accepted, which we will forward back to the requestor.  
+ 
+It gets a little muddy to me after that.   I dont see that an RTP receive actually follows (before expiration date). but that they simply add a detail line to the daily report when the money moves. but I guess we dont care otherwise.
+ 
+ 
+Request for Payment via RTP by TCH | TabaPay Developers
+ 
+ 
+ 
+ 
+ 
+ 
+being forwarded in the Tabapay 
+Request for Payment via RTP by TCH | TabaPay Developers
+Request for Payment ( RfP ) via the RTP network will allow you to be able to receive funds by requesting funds from a sender, who can then initiate a payment for you. This request therefore results...
+ 
